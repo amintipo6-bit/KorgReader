@@ -165,7 +165,7 @@ public class MainActivity extends AppCompatActivity {
                     scan = SetFileScanner.scan(input);
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
-                OrgSetHeaderParser.Result orgHeader = inspectOrgSet(uri);
+                OrgSetHeaderParser.Result orgHeader = inspectOrgSet(target.getUri());
                 LegacyPasswordExtractor.ExtractionResult result;
                 if (orgHeader != null) {
                     result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
