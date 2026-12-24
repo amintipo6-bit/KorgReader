@@ -44,6 +44,43 @@ public final class OrgSetHeaderParser {
                     firstInstrumentOffset, poolEntries, structureComplete);
         }
 
+        public String toFingerprintJson(String sourceName, long sourceSizeBytes, String sourceSha256) {
+            StringBuilder json = new StringBuilder(fingerprintJson.length() + 180);
+            json.append(fingerprintJson, 0, fingerprintJson.length() - 1);
+            json.append(",\\\"sourceName\\\":\\\"").append(escapeJson(sourceName)).append('\\\"');
+            json.append(",\\\"sourceSizeBytes\\\":").append(sourceSizeBytes);
+            json.append(",\\\"sourceSha256\\\":\\\"").append(escapeJson(sourceSha256)).append('\\\"');
+            json.append(",\\\"hashAlgorithm\\\":\\\"SHA-256\\\"}");
+            return json.toString();
+        }
+
+        private static String escapeJson(String value) {
+            if (value == null) return "";
+            StringBuilder escaped = new StringBuilder(value.length() + 16);
+            for (int i = 0; i < value.length(); i++) {
+                char c = value.charAt(i);
+                switch (c) {
+                    case '\\': escaped.append("\\\\"); break;
+                    case '"': escaped.append("\\\""); break;
+                    case '\\b': escaped.append("\\b"); break;
+                    case '\\f': escaped.append("\\f"); break;
+                    case '\\n': escaped.append("\\n"); break;
+                    case '\\r': escaped.append("\\r"); break;
+                    case '\\t': escaped.append("\\t"); break;
+                    default:
+                        if (c < 0x20) {
+                            escaped.append("\\u");
+                            String hex = Integer.toHexString(c);
+                            for (int pad = hex.length(); pad < 4; pad++) escaped.append('0');
+                            escaped.append(hex);
+                        } else {
+                            escaped.append(c);
+                        }
+                }
+            }
+            return escaped.toString();
+        }
+
         public String describe() {
             if (!structureComplete) {
                 return "تم التعرف على ملف Music Studio، الإصدار " + version
