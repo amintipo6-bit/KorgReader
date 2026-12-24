@@ -299,6 +299,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showError(String message) {
+        currentFingerprint = "";
+        binding.btnExportFingerprint.setEnabled(false);
         setLoadingState(false);
         currentPassword = "";
         binding.tvPassword.setText("—");
