@@ -43,7 +43,7 @@ public class MainActivity extends AppCompatActivity {
     private String currentFingerprint = "";
     private String currentFingerprintName = "SET_Fingerprint.ksr";
 
-    private final ActivityResultLauncher<Uri> createFingerprintLauncher =
+    private final ActivityResultLauncher<String> createFingerprintLauncher =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
                 if (uri != null) {
                     writeFingerprint(uri);
