@@ -19,9 +19,8 @@ public class SetFileScannerTest {
                 SetFileScanner.scan(new ByteArrayInputStream(source));
 
         assertTrue(result.headerComplete);
-        assertArrayEquals(source, 0, result.headerBytes.length,
-                java.util.Arrays.copyOf(source, result.headerBytes.length), 0,
-                result.headerBytes.length);
+        assertArrayEquals(java.util.Arrays.copyOf(source, result.headerBytes.length),
+                result.headerBytes);
         assertEquals(source.length, result.totalBytes);
     }
 
