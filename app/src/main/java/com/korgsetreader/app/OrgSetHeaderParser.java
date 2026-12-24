@@ -61,8 +61,10 @@ public final class OrgSetHeaderParser {
         Cursor cursor = new Cursor(input);
 
         byte[] titleBytes = cursor.readBytes(32);
-        String title = new String(titleBytes, StandardCharsets.UTF_8)
-                .replace("\u0000", "").trim().toLowerCase(Locale.ROOT);
+        int titleEnd = 0;
+        while (titleEnd < titleBytes.length && titleBytes[titleEnd] != 0) titleEnd++;
+        String title = new String(titleBytes, 0, titleEnd, StandardCharsets.UTF_8)
+                .trim().toLowerCase(Locale.ROOT);
         if (!SET_TITLE.equals(title)) return null;
 
         long versionLength = cursor.u32();
@@ -89,7 +91,12 @@ public final class OrgSetHeaderParser {
         input.mark(MAX_MARKER_SEARCH + 64);
         long poolCount = cursor.u32();
         if (poolCount > MAX_POOL_ENTRIES) {
-            throw new IOException("عدد عناصر مخزن العينات غير منطقي.");
+            // Match the upstream parser's conservative behavior: an implausible
+            // pool count is treated as "no recognized pool", and header search
+            // resumes at the pool-count field rather than trusting that value.
+            input.reset();
+            cursor.offset = poolStart;
+            poolCount = 0;
         }
 
         if (poolCount == 0) {
