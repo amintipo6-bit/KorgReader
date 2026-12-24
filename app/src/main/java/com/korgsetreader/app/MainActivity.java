@@ -91,8 +91,14 @@ public class MainActivity extends AppCompatActivity {
                     scan = SetFileScanner.scan(input);
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
+                OrgSetHeaderParser.Result orgHeader = inspectOrgSet(uri);
                 LegacyPasswordExtractor.ExtractionResult result;
-                if (scan.headerComplete) {
+                if (orgHeader != null) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
+                } else if (SetFormatDetector.isMusicStudioSet(scan.previewBytes)) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            "تم التعرف على حاوية Music Studio، لكن تعذر تحليل ترويسها بأمان. لم يتم تخمين كلمة السر.");
+                } else if (scan.headerComplete) {
                     String cp858Text = Cp858Decoder.decode(scan.headerBytes);
                     result = LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text);
                 } else {
@@ -120,6 +126,14 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         });
+    }
+
+    private OrgSetHeaderParser.Result inspectOrgSet(Uri uri) {
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            return OrgSetHeaderParser.inspect(input);
+        } catch (IOException | RuntimeException ignored) {
+            return null;
+        }
     }
 
     private void processSetFolder(Uri treeUri) {
@@ -151,8 +165,14 @@ public class MainActivity extends AppCompatActivity {
                     scan = SetFileScanner.scan(input);
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
+                OrgSetHeaderParser.Result orgHeader = inspectOrgSet(uri);
                 LegacyPasswordExtractor.ExtractionResult result;
-                if (scan.headerComplete) {
+                if (orgHeader != null) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
+                } else if (SetFormatDetector.isMusicStudioSet(scan.previewBytes)) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            "تم التعرف على حاوية Music Studio، لكن تعذر تحليل ترويسها بأمان. لم يتم تخمين كلمة السر.");
+                } else if (scan.headerComplete) {
                     String cp858Text = Cp858Decoder.decode(scan.headerBytes);
                     result = LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text);
                 } else {
