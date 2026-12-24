@@ -31,3 +31,13 @@
 - Modern/encrypted SET variants still require verified sample files and their known passwords before a compatible decoder can be implemented safely.
 
 - The supplied repository sample begins with the binary signature `Music Studio music` and a `1.4.6` version field, so it is not the line-based legacy format. V2 now identifies this container instead of silently applying the old decoder. Some protected SET files use a PIN tied to the device ID; see the [official PIN explanation](https://www.sofeh.com/about-device-id-and-request-code/).
+
+
+## ORG 24 SET structural parser (V2 integration)
+
+- Added `OrgSetHeaderParser`, adapted from the MIT-licensed `ohsabry/parse-org-set` project.
+- The Android parser reads the ORG 24 SET header as a stream, validates the version, handles the known sample-pool layout, locates the repeated version marker, and reports the instrument count and first-instrument offset.
+- The app now tries this format-specific parser before the legacy line-based extractor. A recognized Music Studio file is no longer sent through the legacy password decoder.
+- The parser produces a compact JSON fingerprint in memory. Exporting a standalone `.ksr` file and parsing individual instrument/sample records are subsequent steps.
+- This is structural inspection, not password cracking or PIN derivation. The upstream project documents support for 1.10 and 1.2.x–1.4.x; the exact 1.4.6 sample still needs an end-to-end validation run.
+- Attribution and MIT notice: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
