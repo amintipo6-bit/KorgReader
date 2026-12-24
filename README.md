@@ -41,3 +41,15 @@
 - The parser produces a compact JSON fingerprint in memory. Exporting a standalone `.ksr` file and parsing individual instrument/sample records are subsequent steps.
 - This is structural inspection, not password cracking or PIN derivation. The upstream project documents support for 1.10 and 1.2.x–1.4.x; the exact 1.4.6 sample still needs an end-to-end validation run.
 - Attribution and MIT notice: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+### Compact fingerprint export
+
+After a Music Studio SET file is recognized, V2 enables **Export compact SET fingerprint (.ksr)**.
+The user chooses where to save the small JSON-based `.ksr` sidecar. It contains only parsed
+format metadata and explicitly records that no password was extracted. The source SET is not
+modified or uploaded.
+
+The parser accepts both documented 32-byte title variants (`Music Studio music` and `Music`)
+and allows larger 1.4.x text fields. Instrument/sample record extraction is still pending;
+the upstream format notes that some bytes and the trailer remain undocumented.
