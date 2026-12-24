@@ -51,5 +51,9 @@ format metadata and explicitly records that no password was extracted. The sourc
 modified or uploaded.
 
 The parser accepts both documented 32-byte title variants (`Music Studio music` and `Music`)
-and allows larger 1.4.x text fields. Instrument/sample record extraction is still pending;
-the upstream format notes that some bytes and the trailer remain undocumented.
+and allows larger 1.4.x text fields. The exported `.ksr` also records the source file name,
+size, and SHA-256 digest so two different SET files can be distinguished reliably. The digest
+is calculated while streaming the original file and does not require loading it into memory.
+Instrument/sample record extraction is still pending; the upstream format notes that some
+bytes and the trailer remain undocumented. If a recognized Music Studio title has an unsupported
+or malformed header, it is kept out of the legacy password extractor to avoid speculative results.
