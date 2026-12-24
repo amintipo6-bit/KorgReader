@@ -20,7 +20,6 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.korgsetreader.app.databinding.ActivityMainBinding;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
@@ -34,7 +33,6 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends AppCompatActivity {
 
-    private static final int MAX_FILE_BYTES = 64 * 1024 * 1024; // 64 MB safety guard
     private static final int PREVIEW_CHAR_LIMIT = 2048;
 
     private ActivityMainBinding binding;
@@ -88,15 +86,21 @@ public class MainActivity extends AppCompatActivity {
         ioExecutor.execute(() -> {
             String displayName = queryDisplayName(uri);
             try {
-                byte[] bytes = readAllBytes(uri);
-                String cp858Text = Cp858Decoder.decode(bytes);
-                String preview = Cp858Decoder.toPrintablePreview(bytes, PREVIEW_CHAR_LIMIT);
-                LegacyPasswordExtractor.ExtractionResult result =
-                        LegacyPasswordExtractor.extract(bytes, cp858Text);
+                SetFileScanner.ScanResult scan;
+                try (InputStream input = getContentResolver().openInputStream(uri)) {
+                    scan = SetFileScanner.scan(input);
+                }
+                String cp858Text = Cp858Decoder.decode(scan.headerBytes);
+                String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
+                LegacyPasswordExtractor.ExtractionResult result = scan.headerComplete
+                        ? LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text)
+                        : LegacyPasswordExtractor.ExtractionResult.notFound(
+                                "لم تكتمل ترويسة الملف ضمن الحد الآمن للتحليل؛ الصيغة غير معروفة.");
+
 
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        showFileResult(displayName, bytes.length, preview, result);
+                        showFileResult(displayName, scan.totalBytes, preview, result);
                     }
                 });
             } catch (IOException | IllegalStateException | SecurityException | IllegalArgumentException ex) {
@@ -139,18 +143,24 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                byte[] bytes = readAllBytes(target.getUri());
-                String cp858Text = Cp858Decoder.decode(bytes);
-                String preview = Cp858Decoder.toPrintablePreview(bytes, PREVIEW_CHAR_LIMIT);
-                LegacyPasswordExtractor.ExtractionResult result =
-                        LegacyPasswordExtractor.extract(bytes, cp858Text);
+                SetFileScanner.ScanResult scan;
+                try (InputStream input = getContentResolver().openInputStream(target.getUri())) {
+                    scan = SetFileScanner.scan(input);
+                }
+                String cp858Text = Cp858Decoder.decode(scan.headerBytes);
+                String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
+                LegacyPasswordExtractor.ExtractionResult result = scan.headerComplete
+                        ? LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text)
+                        : LegacyPasswordExtractor.ExtractionResult.notFound(
+                                "لم تكتمل ترويسة الملف ضمن الحد الآمن للتحليل؛ الصيغة غير معروفة.");
+
                 String rootName = root.getName() != null ? root.getName() : "SET";
                 String targetName = target.getName() != null ? target.getName() : "FILE";
                 String label = rootName + "/" + targetName;
 
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        showFileResult(label, bytes.length, preview, result);
+                        showFileResult(label, scan.totalBytes, preview, result);
                     }
                 });
             } catch (IOException | IllegalStateException | SecurityException | IllegalArgumentException ex) {
@@ -189,26 +199,6 @@ public class MainActivity extends AppCompatActivity {
         return firstReadable;
     }
 
-    private byte[] readAllBytes(Uri uri) throws IOException {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) {
-                throw new IOException(getString(R.string.error_cannot_open));
-            }
-            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-            byte[] chunk = new byte[16 * 1024];
-            int total = 0;
-            int read;
-            while ((read = in.read(chunk)) != -1) {
-                total += read;
-                if (total > MAX_FILE_BYTES) {
-                    throw new IllegalStateException(getString(R.string.error_file_too_large));
-                }
-                buffer.write(chunk, 0, read);
-            }
-            return buffer.toByteArray();
-        }
-    }
-
     private String queryDisplayName(Uri uri) {
         try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
@@ -233,13 +223,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void showFileResult(
             String fileName,
-            int byteLength,
+            long byteLength,
             String preview,
             LegacyPasswordExtractor.ExtractionResult result
     ) {
         setLoadingState(false);
         binding.tvFileName.setText(fileName);
-        binding.tvFileSize.setText(String.format(Locale.US, "%d bytes", byteLength));
+        binding.tvFileSize.setText(String.format(Locale.US, "%,d bytes", byteLength));
         binding.tvPreview.setText(preview);
 
         if (result.status == LegacyPasswordExtractor.ExtractionResult.Status.FOUND) {
