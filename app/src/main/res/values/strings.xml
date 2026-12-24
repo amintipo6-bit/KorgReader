@@ -6,6 +6,9 @@
     <string name="btn_pick_file">اختيار ملف</string>
     <string name="btn_pick_folder">اختيار مجلد SET</string>
     <string name="btn_copy_password">نسخ كلمة السر</string>
+    <string name="btn_export_fingerprint">تصدير بصمة السيت المصغّرة (.ksr)</string>
+    <string name="fingerprint_saved">تم حفظ ملف البصمة المصغّرة.</string>
+    <string name="fingerprint_save_failed">تعذر حفظ ملف البصمة.</string>
     <string name="label_password">كلمة السر المستخرجة</string>
     <string name="label_selected_file">الملف المحدد</string>
     <string name="label_preview">معاينة النص (Cp858)</string>

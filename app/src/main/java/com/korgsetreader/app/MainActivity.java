@@ -20,9 +20,10 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.korgsetreader.app.databinding.ActivityMainBinding;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,12 +35,23 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends AppCompatActivity {
 
-    private static final int MAX_FILE_BYTES = 64 * 1024 * 1024; // 64 MB safety guard
     private static final int PREVIEW_CHAR_LIMIT = 2048;
 
     private ActivityMainBinding binding;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private String currentPassword = "";
+    private String currentFingerprint = "";
+    private String currentFingerprintName = "SET_Fingerprint.ksr";
+    private String pendingFingerprintJson = "";
+    private int scanGeneration = 0;
+
+    private final ActivityResultLauncher<String> createFingerprintLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
+                if (uri != null) {
+                    writeFingerprint(uri, pendingFingerprintJson);
+                }
+                pendingFingerprintJson = "";
+            });
 
     private final ActivityResultLauncher<String[]> pickFileLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
@@ -70,6 +82,12 @@ public class MainActivity extends AppCompatActivity {
         );
 
         binding.btnCopyPassword.setOnClickListener(v -> copyCurrentPassword());
+        binding.btnExportFingerprint.setOnClickListener(v -> {
+            if (!currentFingerprint.isEmpty()) {
+                pendingFingerprintJson = currentFingerprint;
+                createFingerprintLauncher.launch(currentFingerprintName);
+            }
+        });
 
         String charsetSource = Cp858Decoder.isPlatformCharsetAvailable()
                 ? getString(R.string.charset_platform)
@@ -84,19 +102,43 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void processSingleFile(Uri uri) {
+        final int generation = ++scanGeneration;
+        currentFingerprint = "";
+        currentFingerprintName = "SET_Fingerprint.ksr";
         setLoadingState(true);
         ioExecutor.execute(() -> {
             String displayName = queryDisplayName(uri);
             try {
-                byte[] bytes = readAllBytes(uri);
-                String cp858Text = Cp858Decoder.decode(bytes);
-                String preview = Cp858Decoder.toPrintablePreview(bytes, PREVIEW_CHAR_LIMIT);
-                LegacyPasswordExtractor.ExtractionResult result =
-                        LegacyPasswordExtractor.extract(bytes, cp858Text);
+                SetFileScanner.ScanResult scan;
+                try (InputStream input = getContentResolver().openInputStream(uri)) {
+                    scan = SetFileScanner.scan(input);
+                }
+                String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
+                OrgSetHeaderParser.Result orgHeader = inspectOrgSet(uri);
+                String fingerprint = orgHeader != null
+                        ? orgHeader.toFingerprintJson(displayName, scan.totalBytes, scan.sha256) : "";
+                String fingerprintName = fingerprintFileName(displayName);
+                LegacyPasswordExtractor.ExtractionResult result;
+                if (orgHeader != null) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
+                } else if (SetFormatDetector.isMusicStudioSet(scan.previewBytes)) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            "تم التعرف على حاوية Music Studio، لكن تعذر تحليل ترويسها بأمان. لم يتم تخمين كلمة السر.");
+                } else if (scan.headerComplete) {
+                    String cp858Text = Cp858Decoder.decode(scan.headerBytes);
+                    result = LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text);
+                } else {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            SetFormatDetector.describe(scan.previewBytes));
+                }
 
+
+                String displayPreview = orgHeader != null ? orgHeader.fingerprintJson : preview;
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
-                        showFileResult(displayName, bytes.length, preview, result);
+                    if (!isFinishing() && !isDestroyed() && generation == scanGeneration) {
+                        currentFingerprint = fingerprint;
+                        currentFingerprintName = fingerprintName;
+                        showFileResult(displayName, scan.totalBytes, displayPreview, result);
                     }
                 });
             } catch (IOException | IllegalStateException | SecurityException | IllegalArgumentException ex) {
@@ -115,7 +157,18 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private OrgSetHeaderParser.Result inspectOrgSet(Uri uri) {
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            return OrgSetHeaderParser.inspect(input);
+        } catch (IOException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
     private void processSetFolder(Uri treeUri) {
+        final int generation = ++scanGeneration;
+        currentFingerprint = "";
+        currentFingerprintName = "SET_Fingerprint.ksr";
         setLoadingState(true);
         ioExecutor.execute(() -> {
             try {
@@ -139,18 +192,39 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                byte[] bytes = readAllBytes(target.getUri());
-                String cp858Text = Cp858Decoder.decode(bytes);
-                String preview = Cp858Decoder.toPrintablePreview(bytes, PREVIEW_CHAR_LIMIT);
-                LegacyPasswordExtractor.ExtractionResult result =
-                        LegacyPasswordExtractor.extract(bytes, cp858Text);
+                SetFileScanner.ScanResult scan;
+                try (InputStream input = getContentResolver().openInputStream(target.getUri())) {
+                    scan = SetFileScanner.scan(input);
+                }
+                String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
+                OrgSetHeaderParser.Result orgHeader = inspectOrgSet(target.getUri());
+                String fingerprint = orgHeader != null
+                        ? orgHeader.toFingerprintJson(target.getName(), scan.totalBytes, scan.sha256) : "";
+                String fingerprintName = fingerprintFileName(target.getName());
+                LegacyPasswordExtractor.ExtractionResult result;
+                if (orgHeader != null) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
+                } else if (SetFormatDetector.isMusicStudioSet(scan.previewBytes)) {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            "تم التعرف على حاوية Music Studio، لكن تعذر تحليل ترويسها بأمان. لم يتم تخمين كلمة السر.");
+                } else if (scan.headerComplete) {
+                    String cp858Text = Cp858Decoder.decode(scan.headerBytes);
+                    result = LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text);
+                } else {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            SetFormatDetector.describe(scan.previewBytes));
+                }
+
                 String rootName = root.getName() != null ? root.getName() : "SET";
                 String targetName = target.getName() != null ? target.getName() : "FILE";
                 String label = rootName + "/" + targetName;
 
+                String displayPreview = orgHeader != null ? orgHeader.fingerprintJson : preview;
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        showFileResult(label, bytes.length, preview, result);
+                        currentFingerprint = fingerprint;
+                        currentFingerprintName = fingerprintName;
+                        showFileResult(label, scan.totalBytes, displayPreview, result);
                     }
                 });
             } catch (IOException | IllegalStateException | SecurityException | IllegalArgumentException ex) {
@@ -189,26 +263,6 @@ public class MainActivity extends AppCompatActivity {
         return firstReadable;
     }
 
-    private byte[] readAllBytes(Uri uri) throws IOException {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) {
-                throw new IOException(getString(R.string.error_cannot_open));
-            }
-            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-            byte[] chunk = new byte[16 * 1024];
-            int total = 0;
-            int read;
-            while ((read = in.read(chunk)) != -1) {
-                total += read;
-                if (total > MAX_FILE_BYTES) {
-                    throw new IllegalStateException(getString(R.string.error_file_too_large));
-                }
-                buffer.write(chunk, 0, read);
-            }
-            return buffer.toByteArray();
-        }
-    }
-
     private String queryDisplayName(Uri uri) {
         try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
@@ -226,6 +280,7 @@ public class MainActivity extends AppCompatActivity {
         binding.progressBar.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnPickFile.setEnabled(!loading);
         binding.btnPickFolder.setEnabled(!loading);
+        binding.btnExportFingerprint.setEnabled(!loading && !currentFingerprint.isEmpty());
         if (loading) {
             binding.tvStatus.setText(R.string.status_reading);
         }
@@ -233,14 +288,15 @@ public class MainActivity extends AppCompatActivity {
 
     private void showFileResult(
             String fileName,
-            int byteLength,
+            long byteLength,
             String preview,
             LegacyPasswordExtractor.ExtractionResult result
     ) {
         setLoadingState(false);
         binding.tvFileName.setText(fileName);
-        binding.tvFileSize.setText(String.format(Locale.US, "%d bytes", byteLength));
+        binding.tvFileSize.setText(String.format(Locale.US, "%,d bytes", byteLength));
         binding.tvPreview.setText(preview);
+        binding.btnExportFingerprint.setEnabled(!currentFingerprint.isEmpty());
 
         if (result.status == LegacyPasswordExtractor.ExtractionResult.Status.FOUND) {
             currentPassword = result.password;
@@ -256,11 +312,38 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showError(String message) {
+        currentFingerprint = "";
+        binding.btnExportFingerprint.setEnabled(false);
         setLoadingState(false);
         currentPassword = "";
         binding.tvPassword.setText("—");
         binding.btnCopyPassword.setEnabled(false);
         binding.tvStatus.setText(message != null ? message : getString(R.string.error_generic));
+    }
+
+    private String fingerprintFileName(String sourceName) {
+        String name = sourceName == null ? "SET" : sourceName;
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) name = name.substring(0, dot);
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (name.isEmpty()) name = "SET";
+        return name + ".ksr";
+    }
+
+    private void writeFingerprint(Uri uri, String json) {
+        if (uri == null || json == null || json.isEmpty()) return;
+        ioExecutor.execute(() -> {
+            try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+                if (output == null) throw new IOException("تعذر إنشاء ملف البصمة.");
+                output.write(json.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+                runOnUiThread(() -> Toast.makeText(this, R.string.fingerprint_saved,
+                        Toast.LENGTH_SHORT).show());
+            } catch (IOException | SecurityException ex) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.fingerprint_save_failed,
+                        Toast.LENGTH_LONG).show());
+            }
+        });
     }
 
     private void copyCurrentPassword() {
