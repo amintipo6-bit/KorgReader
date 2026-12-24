@@ -90,12 +90,15 @@ public class MainActivity extends AppCompatActivity {
                 try (InputStream input = getContentResolver().openInputStream(uri)) {
                     scan = SetFileScanner.scan(input);
                 }
-                String cp858Text = Cp858Decoder.decode(scan.headerBytes);
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
-                LegacyPasswordExtractor.ExtractionResult result = scan.headerComplete
-                        ? LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text)
-                        : LegacyPasswordExtractor.ExtractionResult.notFound(
-                                "لم تكتمل ترويسة الملف ضمن الحد الآمن للتحليل؛ الصيغة غير معروفة.");
+                LegacyPasswordExtractor.ExtractionResult result;
+                if (scan.headerComplete) {
+                    String cp858Text = Cp858Decoder.decode(scan.headerBytes);
+                    result = LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text);
+                } else {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            SetFormatDetector.describe(scan.previewBytes));
+                }
 
 
                 runOnUiThread(() -> {
@@ -147,12 +150,15 @@ public class MainActivity extends AppCompatActivity {
                 try (InputStream input = getContentResolver().openInputStream(target.getUri())) {
                     scan = SetFileScanner.scan(input);
                 }
-                String cp858Text = Cp858Decoder.decode(scan.headerBytes);
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
-                LegacyPasswordExtractor.ExtractionResult result = scan.headerComplete
-                        ? LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text)
-                        : LegacyPasswordExtractor.ExtractionResult.notFound(
-                                "لم تكتمل ترويسة الملف ضمن الحد الآمن للتحليل؛ الصيغة غير معروفة.");
+                LegacyPasswordExtractor.ExtractionResult result;
+                if (scan.headerComplete) {
+                    String cp858Text = Cp858Decoder.decode(scan.headerBytes);
+                    result = LegacyPasswordExtractor.extract(scan.headerBytes, cp858Text);
+                } else {
+                    result = LegacyPasswordExtractor.ExtractionResult.notFound(
+                            SetFormatDetector.describe(scan.previewBytes));
+                }
 
                 String rootName = root.getName() != null ? root.getName() : "SET";
                 String targetName = target.getName() != null ? target.getName() : "FILE";
