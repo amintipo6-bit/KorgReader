@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
     private String currentFingerprint = "";
     private String currentFingerprintName = "SET_Fingerprint.ksr";
     private String pendingFingerprintJson = "";
+    private int scanGeneration = 0;
 
     private final ActivityResultLauncher<String> createFingerprintLauncher =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
@@ -101,6 +102,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void processSingleFile(Uri uri) {
+        final int generation = ++scanGeneration;
         currentFingerprint = "";
         currentFingerprintName = "SET_Fingerprint.ksr";
         setLoadingState(true);
@@ -113,9 +115,9 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
                 OrgSetHeaderParser.Result orgHeader = inspectOrgSet(uri);
-                currentFingerprint = orgHeader != null
+                String fingerprint = orgHeader != null
                         ? orgHeader.toFingerprintJson(displayName, scan.totalBytes, scan.sha256) : "";
-                currentFingerprintName = fingerprintFileName(displayName);
+                String fingerprintName = fingerprintFileName(displayName);
                 LegacyPasswordExtractor.ExtractionResult result;
                 if (orgHeader != null) {
                     result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
@@ -133,7 +135,9 @@ public class MainActivity extends AppCompatActivity {
 
                 String displayPreview = orgHeader != null ? orgHeader.fingerprintJson : preview;
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
+                    if (!isFinishing() && !isDestroyed() && generation == scanGeneration) {
+                        currentFingerprint = fingerprint;
+                        currentFingerprintName = fingerprintName;
                         showFileResult(displayName, scan.totalBytes, displayPreview, result);
                     }
                 });
@@ -162,6 +166,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void processSetFolder(Uri treeUri) {
+        final int generation = ++scanGeneration;
         currentFingerprint = "";
         currentFingerprintName = "SET_Fingerprint.ksr";
         setLoadingState(true);
@@ -193,9 +198,9 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
                 OrgSetHeaderParser.Result orgHeader = inspectOrgSet(target.getUri());
-                currentFingerprint = orgHeader != null
+                String fingerprint = orgHeader != null
                         ? orgHeader.toFingerprintJson(target.getName(), scan.totalBytes, scan.sha256) : "";
-                currentFingerprintName = fingerprintFileName(target.getName());
+                String fingerprintName = fingerprintFileName(target.getName());
                 LegacyPasswordExtractor.ExtractionResult result;
                 if (orgHeader != null) {
                     result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
@@ -217,6 +222,8 @@ public class MainActivity extends AppCompatActivity {
                 String displayPreview = orgHeader != null ? orgHeader.fingerprintJson : preview;
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
+                        currentFingerprint = fingerprint;
+                        currentFingerprintName = fingerprintName;
                         showFileResult(label, scan.totalBytes, displayPreview, result);
                     }
                 });
