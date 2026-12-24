@@ -28,7 +28,6 @@
 - App version: `2.0.0`.
 - Large-file handling now scans the input stream with bounded memory: it retains at most a 1 MiB header and a 2 KiB preview instead of loading the entire SET file into RAM.
 - The original legacy password algorithm is preserved. Files with an unrecognized header are reported as unsupported rather than showing speculative password guesses.
-- GitHub Actions runs the unit tests before building the debug APK.
 - Modern/encrypted SET variants still require verified sample files and their known passwords before a compatible decoder can be implemented safely.
 
 - The supplied repository sample begins with the binary signature `Music Studio music` and a `1.4.6` version field, so it is not the line-based legacy format. V2 now identifies this container instead of silently applying the old decoder. Some protected SET files use a PIN tied to the device ID; see the [official PIN explanation](https://www.sofeh.com/about-device-id-and-request-code/).
