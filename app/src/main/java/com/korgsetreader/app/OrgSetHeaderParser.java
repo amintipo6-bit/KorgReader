@@ -47,10 +47,10 @@ public final class OrgSetHeaderParser {
         public String toFingerprintJson(String sourceName, long sourceSizeBytes, String sourceSha256) {
             StringBuilder json = new StringBuilder(fingerprintJson.length() + 180);
             json.append(fingerprintJson, 0, fingerprintJson.length() - 1);
-            json.append(",\\\"sourceName\\\":\\\"").append(escapeJson(sourceName)).append('\\\"');
-            json.append(",\\\"sourceSizeBytes\\\":").append(sourceSizeBytes);
-            json.append(",\\\"sourceSha256\\\":\\\"").append(escapeJson(sourceSha256)).append('\\\"');
-            json.append(",\\\"hashAlgorithm\\\":\\\"SHA-256\\\"}");
+            json.append(",\"sourceName\":\"").append(escapeJson(sourceName)).append('"');
+            json.append(",\"sourceSizeBytes\":").append(sourceSizeBytes);
+            json.append(",\"sourceSha256\":\"").append(escapeJson(sourceSha256)).append('"');
+            json.append(",\"hashAlgorithm\":\"SHA-256\"}");
             return json.toString();
         }
 
