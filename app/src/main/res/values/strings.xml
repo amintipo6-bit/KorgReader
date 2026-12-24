@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Korg SET Reader</string>
+    <string name="charset_platform">الترميز النشط: Cp858 (النظام)</string>
+    <string name="charset_embedded">الترميز النشط: Cp858 (جدول مدمج مطابق لـ IBM858)</string>
+    <string name="btn_pick_file">اختيار ملف</string>
+    <string name="btn_pick_folder">اختيار مجلد SET</string>
+    <string name="btn_copy_password">نسخ كلمة السر</string>
+    <string name="label_password">كلمة السر المستخرجة</string>
+    <string name="label_selected_file">الملف المحدد</string>
+    <string name="label_preview">معاينة النص (Cp858)</string>
+    <string name="file_none">لم يتم اختيار ملف بعد</string>
+    <string name="preview_empty">سيظهر هنا جزء من الملف مفكوكاً بترميز Cp858 بعد الاختيار.</string>
+    <string name="status_idle">اختر ملفاً أو مجلد Korg SET لبدء القراءة.</string>
+    <string name="status_reading">جارٍ قراءة الملف بترميز Cp858...</string>
+    <string name="password_copied">تم نسخ كلمة السر إلى الحافظة.</string>
+    <string name="error_cannot_open">تعذر فتح الملف المحدد.</string>
+    <string name="error_invalid_folder">المجلد المختار غير صالح.</string>
+    <string name="error_no_set_files">لا يحتوي المجلد على ملفات قابلة للقراءة.</string>
+    <string name="error_file_too_large">حجم الملف يتجاوز الحد الآمن (64 ميجابايت).</string>
+    <string name="error_generic">حدث خطأ غير متوقع أثناء قراءة الملف.</string>
+</resources>
