@@ -163,32 +163,33 @@ public final class LegacyPasswordExtractor {
             return ExtractionResult.notFound("الملف فارغ أو غير قابل للقراءة.");
         }
         try (BufferedReader reader = new BufferedReader(new StringReader(cp858Text))) {
-            String[] header = new String[5];
-            for (int i = 0; i < 5; i++) {
-                header[i] = reader.readLine();
-            }
-            String encodedLine = header[2];
-            if (encodedLine == null || encodedLine.length() < 20) {
-                return ExtractionResult.notFound("بنية الملف لا تطابق صيغة البرنامج القديم.");
-            }
-            int nul = encodedLine.indexOf('\0', 20);
-            if (nul < 0) {
-                return ExtractionResult.notFound("لم يتم العثور على نهاية حقل الرمز في الموضع المتوقع.");
-            }
-            String encoded = encodedLine.substring(20, nul);
-            StringBuilder decoded = new StringBuilder();
-            for (int i = 0; i < encoded.length(); i++) {
-                String value = LEGACY_MAP.get(encoded.charAt(i));
-                // The original Arrays.toString(...).replace("darag","").replace("null","")
-                // removes both the special marker and unmapped characters.
-                if (value != null && !value.equals("darag")) {
-                    decoded.append(value);
+            String line;
+            int lineNumber = 0;
+            String fallbackPassword = null;
+            int fallbackLine = -1;
+            while ((line = reader.readLine()) != null) {
+                // Keep the original third-line rule first; inspect other lines only as fallback.
+                if (line.length() >= 21) {
+                    int nul = line.indexOf('\0', 20);
+                    if (nul >= 0) {
+                        StringBuilder decoded = new StringBuilder();
+                        for (int i = 20; i < nul; i++) {
+                            String value = LEGACY_MAP.get(line.charAt(i));
+                            if (value != null && !value.equals("darag")) decoded.append(value);
+                        }
+                        if (decoded.length() > 0) {
+                            if (lineNumber == 2) return ExtractionResult.success(decoded.toString(), 20);
+                            if (fallbackPassword == null) {
+                                fallbackPassword = decoded.toString();
+                                fallbackLine = lineNumber;
+                            }
+                        }
+                    }
                 }
+                lineNumber++;
             }
-            if (decoded.length() == 0) {
-                return ExtractionResult.notFound("لم يتم استخراج رمز من هذا الملف.");
-            }
-            return ExtractionResult.success(decoded.toString(), 20);
+            if (fallbackPassword != null) return ExtractionResult.success(fallbackPassword, fallbackLine);
+            return ExtractionResult.notFound("لم يتم العثور على حقل كلمة السر في أي سطر من الملف.");
         } catch (IOException impossible) {
             return ExtractionResult.notFound("تعذر تحليل الملف.");
         }
