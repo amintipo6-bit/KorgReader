@@ -9,6 +9,14 @@ public final class SetFormatDetector {
 
     private SetFormatDetector() {}
 
+    public static boolean isMusicStudioSet(byte[] preview) {
+        if (preview == null || preview.length < MUSIC_STUDIO_MAGIC.length) return false;
+        for (int i = 0; i < MUSIC_STUDIO_MAGIC.length; i++) {
+            if (preview[i] != MUSIC_STUDIO_MAGIC[i]) return false;
+        }
+        return true;
+    }
+
     public static String describe(byte[] preview) {
         if (preview == null || preview.length < MUSIC_STUDIO_MAGIC.length) {
             return "لم يتم التعرف على بنية الملف؛ لا توجد نتيجة موثوقة.";
