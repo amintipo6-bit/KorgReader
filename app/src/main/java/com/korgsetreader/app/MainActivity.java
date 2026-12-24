@@ -22,6 +22,8 @@ import com.korgsetreader.app.databinding.ActivityMainBinding;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -38,6 +40,15 @@ public class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private String currentPassword = "";
+    private String currentFingerprint = "";
+    private String currentFingerprintName = "SET_Fingerprint.ksr";
+
+    private final ActivityResultLauncher<Uri> createFingerprintLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
+                if (uri != null) {
+                    writeFingerprint(uri);
+                }
+            });
 
     private final ActivityResultLauncher<String[]> pickFileLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
@@ -68,6 +79,11 @@ public class MainActivity extends AppCompatActivity {
         );
 
         binding.btnCopyPassword.setOnClickListener(v -> copyCurrentPassword());
+        binding.btnExportFingerprint.setOnClickListener(v -> {
+            if (!currentFingerprint.isEmpty()) {
+                createFingerprintLauncher.launch(currentFingerprintName);
+            }
+        });
 
         String charsetSource = Cp858Decoder.isPlatformCharsetAvailable()
                 ? getString(R.string.charset_platform)
@@ -82,6 +98,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void processSingleFile(Uri uri) {
+        currentFingerprint = "";
+        currentFingerprintName = "SET_Fingerprint.ksr";
         setLoadingState(true);
         ioExecutor.execute(() -> {
             String displayName = queryDisplayName(uri);
@@ -92,6 +110,8 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
                 OrgSetHeaderParser.Result orgHeader = inspectOrgSet(uri);
+                currentFingerprint = orgHeader != null ? orgHeader.fingerprintJson : "";
+                currentFingerprintName = fingerprintFileName(displayName);
                 LegacyPasswordExtractor.ExtractionResult result;
                 if (orgHeader != null) {
                     result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
@@ -138,6 +158,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void processSetFolder(Uri treeUri) {
+        currentFingerprint = "";
+        currentFingerprintName = "SET_Fingerprint.ksr";
         setLoadingState(true);
         ioExecutor.execute(() -> {
             try {
@@ -167,6 +189,8 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
                 OrgSetHeaderParser.Result orgHeader = inspectOrgSet(target.getUri());
+                currentFingerprint = orgHeader != null ? orgHeader.fingerprintJson : "";
+                currentFingerprintName = fingerprintFileName(target.getName());
                 LegacyPasswordExtractor.ExtractionResult result;
                 if (orgHeader != null) {
                     result = LegacyPasswordExtractor.ExtractionResult.notFound(orgHeader.describe());
@@ -259,6 +283,7 @@ public class MainActivity extends AppCompatActivity {
         binding.tvFileName.setText(fileName);
         binding.tvFileSize.setText(String.format(Locale.US, "%,d bytes", byteLength));
         binding.tvPreview.setText(preview);
+        binding.btnExportFingerprint.setEnabled(!currentFingerprint.isEmpty());
 
         if (result.status == LegacyPasswordExtractor.ExtractionResult.Status.FOUND) {
             currentPassword = result.password;
@@ -279,6 +304,32 @@ public class MainActivity extends AppCompatActivity {
         binding.tvPassword.setText("—");
         binding.btnCopyPassword.setEnabled(false);
         binding.tvStatus.setText(message != null ? message : getString(R.string.error_generic));
+    }
+
+    private String fingerprintFileName(String sourceName) {
+        String name = sourceName == null ? "SET" : sourceName;
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) name = name.substring(0, dot);
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (name.isEmpty()) name = "SET";
+        return name + ".ksr";
+    }
+
+    private void writeFingerprint(Uri uri) {
+        String json = currentFingerprint;
+        if (json.isEmpty()) return;
+        ioExecutor.execute(() -> {
+            try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+                if (output == null) throw new IOException("تعذر إنشاء ملف البصمة.");
+                output.write(json.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+                runOnUiThread(() -> Toast.makeText(this, R.string.fingerprint_saved,
+                        Toast.LENGTH_SHORT).show());
+            } catch (IOException | SecurityException ex) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.fingerprint_save_failed,
+                        Toast.LENGTH_LONG).show());
+            }
+        });
     }
 
     private void copyCurrentPassword() {
