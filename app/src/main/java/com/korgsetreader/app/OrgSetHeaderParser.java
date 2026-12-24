@@ -19,7 +19,8 @@ import java.util.Locale;
 public final class OrgSetHeaderParser {
     private static final String SET_TITLE = "music studio music";
     private static final long MAX_TEXT_LENGTH = 64;
-    private static final long MAX_CHARACTERS = 4096;
+    // 1.4.x headers may legitimately contain 8,192 UTF-16 code units.
+    private static final long MAX_CHARACTERS = 1_000_000;
     private static final long MAX_POOL_ENTRIES = 100000;
     private static final int MAX_MARKER_SEARCH = 1024 * 1024;
     private static final long POOL_MARKER = 100;
@@ -72,7 +73,7 @@ public final class OrgSetHeaderParser {
         while (titleEnd < titleBytes.length && titleBytes[titleEnd] != 0) titleEnd++;
         String title = new String(titleBytes, 0, titleEnd, StandardCharsets.UTF_8)
                 .trim().toLowerCase(Locale.ROOT);
-        if (!SET_TITLE.equals(title)) return null;
+        if (!SET_TITLE.equals(title) && !"music".equals(title)) return null;
 
         long versionLength = cursor.u32();
         if (versionLength < 1 || versionLength > MAX_TEXT_LENGTH) {
