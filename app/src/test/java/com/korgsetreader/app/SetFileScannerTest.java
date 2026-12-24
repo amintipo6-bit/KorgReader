@@ -38,4 +38,18 @@ public class SetFileScannerTest {
         assertEquals(2048, result.previewBytes.length);
         assertTrue(result.headerBytes.length < source.length);
     }
+    @Test
+    public void identifiesMusicStudioContainerVersion() {
+        byte[] magic = "Music Studio music".getBytes(StandardCharsets.US_ASCII);
+        byte[] preview = new byte[64];
+        System.arraycopy(magic, 0, preview, 0, magic.length);
+        preview[36] = '\r';
+        byte[] version = "1.4.6\r".getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(version, 0, preview, 37, version.length);
+
+        String description = SetFormatDetector.describe(preview);
+        assertTrue(description.contains("Music Studio"));
+        assertTrue(description.contains("1.4.6"));
+    }
+
 }
