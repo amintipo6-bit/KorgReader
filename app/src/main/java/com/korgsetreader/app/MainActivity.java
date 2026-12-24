@@ -107,9 +107,10 @@ public class MainActivity extends AppCompatActivity {
                 }
 
 
+                String displayPreview = orgHeader != null ? orgHeader.fingerprintJson : preview;
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        showFileResult(displayName, scan.totalBytes, preview, result);
+                        showFileResult(displayName, scan.totalBytes, displayPreview, result);
                     }
                 });
             } catch (IOException | IllegalStateException | SecurityException | IllegalArgumentException ex) {
@@ -184,9 +185,10 @@ public class MainActivity extends AppCompatActivity {
                 String targetName = target.getName() != null ? target.getName() : "FILE";
                 String label = rootName + "/" + targetName;
 
+                String displayPreview = orgHeader != null ? orgHeader.fingerprintJson : preview;
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        showFileResult(label, scan.totalBytes, preview, result);
+                        showFileResult(label, scan.totalBytes, displayPreview, result);
                     }
                 });
             } catch (IOException | IllegalStateException | SecurityException | IllegalArgumentException ex) {
