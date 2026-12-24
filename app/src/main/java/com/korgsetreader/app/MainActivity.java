@@ -42,12 +42,14 @@ public class MainActivity extends AppCompatActivity {
     private String currentPassword = "";
     private String currentFingerprint = "";
     private String currentFingerprintName = "SET_Fingerprint.ksr";
+    private String pendingFingerprintJson = "";
 
     private final ActivityResultLauncher<String> createFingerprintLauncher =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
                 if (uri != null) {
-                    writeFingerprint(uri);
+                    writeFingerprint(uri, pendingFingerprintJson);
                 }
+                pendingFingerprintJson = "";
             });
 
     private final ActivityResultLauncher<String[]> pickFileLauncher =
@@ -81,6 +83,7 @@ public class MainActivity extends AppCompatActivity {
         binding.btnCopyPassword.setOnClickListener(v -> copyCurrentPassword());
         binding.btnExportFingerprint.setOnClickListener(v -> {
             if (!currentFingerprint.isEmpty()) {
+                pendingFingerprintJson = currentFingerprint;
                 createFingerprintLauncher.launch(currentFingerprintName);
             }
         });
@@ -110,7 +113,8 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
                 OrgSetHeaderParser.Result orgHeader = inspectOrgSet(uri);
-                currentFingerprint = orgHeader != null ? orgHeader.fingerprintJson : "";
+                currentFingerprint = orgHeader != null
+                        ? orgHeader.toFingerprintJson(displayName, scan.totalBytes, scan.sha256) : "";
                 currentFingerprintName = fingerprintFileName(displayName);
                 LegacyPasswordExtractor.ExtractionResult result;
                 if (orgHeader != null) {
@@ -189,7 +193,8 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String preview = Cp858Decoder.toPrintablePreview(scan.previewBytes, PREVIEW_CHAR_LIMIT);
                 OrgSetHeaderParser.Result orgHeader = inspectOrgSet(target.getUri());
-                currentFingerprint = orgHeader != null ? orgHeader.fingerprintJson : "";
+                currentFingerprint = orgHeader != null
+                        ? orgHeader.toFingerprintJson(target.getName(), scan.totalBytes, scan.sha256) : "";
                 currentFingerprintName = fingerprintFileName(target.getName());
                 LegacyPasswordExtractor.ExtractionResult result;
                 if (orgHeader != null) {
@@ -268,6 +273,7 @@ public class MainActivity extends AppCompatActivity {
         binding.progressBar.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnPickFile.setEnabled(!loading);
         binding.btnPickFolder.setEnabled(!loading);
+        binding.btnExportFingerprint.setEnabled(!loading && !currentFingerprint.isEmpty());
         if (loading) {
             binding.tvStatus.setText(R.string.status_reading);
         }
@@ -317,9 +323,8 @@ public class MainActivity extends AppCompatActivity {
         return name + ".ksr";
     }
 
-    private void writeFingerprint(Uri uri) {
-        String json = currentFingerprint;
-        if (json.isEmpty()) return;
+    private void writeFingerprint(Uri uri, String json) {
+        if (uri == null || json == null || json.isEmpty()) return;
         ioExecutor.execute(() -> {
             try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
                 if (output == null) throw new IOException("تعذر إنشاء ملف البصمة.");
