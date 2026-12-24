@@ -29,21 +29,28 @@ public final class OrgSetHeaderParser {
         public final long instrumentCount;
         public final long firstInstrumentOffset;
         public final long poolEntries;
+        public final boolean structureComplete;
         public final String fingerprintJson;
 
         private Result(String version, long instrumentCount, long firstInstrumentOffset,
-                       long poolEntries) {
+                       long poolEntries, boolean structureComplete) {
             this.version = version;
             this.instrumentCount = instrumentCount;
             this.firstInstrumentOffset = firstInstrumentOffset;
             this.poolEntries = poolEntries;
+            this.structureComplete = structureComplete;
             this.fingerprintJson = makeFingerprint(version, instrumentCount,
-                    firstInstrumentOffset, poolEntries);
+                    firstInstrumentOffset, poolEntries, structureComplete);
         }
 
         public String describe() {
-            return "تم التعرف على ملف ORG 24 / Music Studio، الإصدار " + version
-                    + "، عدد الآلات في الترويسة: " + instrumentCount
+            if (!structureComplete) {
+                return "تم التعرف على ملف Music Studio، الإصدار " + version
+                        + "، لكن بقية الترويسة لا تطابق بعد البنية المعروفة. "
+                        + "تم إنشاء بصمة جزئية للتعرّف على الملف؛ لم يتم استخراج كلمة مرور.";
+            }
+            return "تم تحليل ترويسة ORG 24 / Music Studio، الإصدار " + version
+                    + "، عدد الآلات: " + instrumentCount
                     + "، عناصر مخزن العينات: " + poolEntries
                     + ". تم إنشاء بصمة بنيوية؛ لم يتم استخراج كلمة مرور من هذه الصيغة.";
         }
@@ -111,7 +118,7 @@ public final class OrgSetHeaderParser {
                 long id = cursor.u32();
                 long size = cursor.u32();
                 if (id <= previousId || size == 0 || (size & 1) != 0) {
-                    throw new IOException("بنية مخزن العينات غير مطابقة للتنسيق المعروف.");
+                    return new Result(version, -1, -1, -1, false);
                 }
                 cursor.skipFully(size);
                 previousId = id;
@@ -131,13 +138,13 @@ public final class OrgSetHeaderParser {
         marker[suffix + 3] = 0;
 
         if (!cursor.find(marker, MAX_MARKER_SEARCH)) {
-            throw new IOException("تعذر العثور على نهاية ترويسة Music Studio ضمن النطاق المعروف.");
+            return new Result(version, -1, -1, -1, false);
         }
         long instrumentCount = cursor.u32();
         if (instrumentCount > 100000) {
             throw new IOException("عدد الآلات في الترويسة غير منطقي.");
         }
-        return new Result(version, instrumentCount, cursor.offset, poolCount);
+        return new Result(version, instrumentCount, cursor.offset, poolCount, true);
     }
 
     private static void putU32(byte[] target, int offset, long value) {
@@ -148,11 +155,13 @@ public final class OrgSetHeaderParser {
     }
 
     private static String makeFingerprint(String version, long instruments,
-                                           long firstInstrumentOffset, long poolEntries) {
+                                           long firstInstrumentOffset, long poolEntries,
+                                           boolean structureComplete) {
         return "{\"format\":\"ORG24_SET\",\"version\":\"" + version
-                + "\",\"instrumentCount\":" + instruments
-                + ",\"firstInstrumentOffset\":" + firstInstrumentOffset
-                + ",\"samplePoolEntries\":" + poolEntries
+                + "\",\"structureParsed\":" + structureComplete
+                + ",\"instrumentCount\":" + (instruments < 0 ? "null" : instruments)
+                + ",\"firstInstrumentOffset\":" + (firstInstrumentOffset < 0 ? "null" : firstInstrumentOffset)
+                + ",\"samplePoolEntries\":" + (poolEntries < 0 ? "null" : poolEntries)
                 + ",\"passwordExtracted\":false}";
     }
 
