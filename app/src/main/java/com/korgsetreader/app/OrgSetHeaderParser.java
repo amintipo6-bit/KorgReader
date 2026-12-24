@@ -88,7 +88,7 @@ public final class OrgSetHeaderParser {
         cursor.skipFully(16);
         long characters = cursor.u32();
         if (characters > MAX_CHARACTERS) {
-            throw new IOException("حقل النص في الترويسة يتجاوز الحجم المتوقع.");
+            return new Result(version, -1, -1, -1, false);
         }
         long bytesPerCharacter = version.startsWith("1.4.") ? 2 : 1;
         cursor.skipFully(characters * bytesPerCharacter);
@@ -124,7 +124,7 @@ public final class OrgSetHeaderParser {
                 previousId = id;
             }
             if (cursor.u32() != POOL_MARKER) {
-                throw new IOException("علامة نهاية مخزن العينات غير معروفة؛ أوقفنا التحليل لتجنب نتيجة خاطئة.");
+                return new Result(version, -1, -1, -1, false);
             }
         }
 
