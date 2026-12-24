@@ -21,3 +21,12 @@
 1. ارفع محتوى هذا المجلد إلى مستودع GitHub.
 2. افتح تبويب **Actions** وشغّل Workflow باسم **Build Debug APK**.
 3. حمّل ملف `app-debug.apk` مباشرة من قسم Artifacts.
+
+
+## V2 (branch `v2`)
+
+- App version: `2.0.0`.
+- Large-file handling now scans the input stream with bounded memory: it retains at most a 1 MiB header and a 2 KiB preview instead of loading the entire SET file into RAM.
+- The original legacy password algorithm is preserved. Files with an unrecognized header are reported as unsupported rather than showing speculative password guesses.
+- GitHub Actions runs the unit tests before building the debug APK.
+- Modern/encrypted SET variants still require verified sample files and their known passwords before a compatible decoder can be implemented safely.
